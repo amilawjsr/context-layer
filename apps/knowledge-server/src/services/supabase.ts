@@ -275,20 +275,43 @@ export class SupabaseStore {
     return this.request(`/reconciliation_runs?order=started_at.desc&limit=${limit}`);
   }
 
+  async recordRequestLog(entry: {
+    method: string;
+    path: string;
+    status: number;
+    duration_ms: number;
+    source: string;
+    client_agent?: string;
+    summary?: string;
+    metadata?: Record<string, unknown>;
+  }): Promise<void> {
+    await this.request("/request_logs", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(entry),
+    });
+  }
+
+  async listRequestLogs(limit = 40): Promise<Array<Record<string, unknown>>> {
+    return this.request(`/request_logs?order=created_at.desc&limit=${limit}`);
+  }
+
   async getCanvasSnapshot(): Promise<{
     nodes: Array<Record<string, unknown>>;
     edges: Array<Record<string, unknown>>;
     notes: KnowledgeNoteRecord[];
     events: Array<Record<string, unknown>>;
     reconciliations: Array<Record<string, unknown>>;
+    requestLogs: Array<Record<string, unknown>>;
   }> {
-    const [nodes, edges, notes, events, reconciliations] = await Promise.all([
+    const [nodes, edges, notes, events, reconciliations, requestLogs] = await Promise.all([
       this.request<Array<Record<string, unknown>>>("/kg_nodes?order=updated_at.desc&limit=300"),
       this.request<Array<Record<string, unknown>>>("/kg_edges?limit=600"),
       this.request<KnowledgeNoteRecord[]>("/knowledge_notes?order=updated_at.desc&limit=150"),
       this.listRecentEvents({ limit: 30 }),
       this.listReconciliationRuns(5),
+      this.listRequestLogs(40),
     ]);
-    return { nodes, edges, notes, events, reconciliations };
+    return { nodes, edges, notes, events, reconciliations, requestLogs };
   }
 }
