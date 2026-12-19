@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Context Layer — Visual Knowledge Canvas</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --panel: rgba(15, 23, 42, 0.88);
+      --panel-solid: #0f172a;
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.32);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --repo: #6366f1;
+      --note: #10b981;
+      --service: #f59e0b;
+      --tech: #a855f7;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Infinite Canvas Viewport */
+    #canvas-wrap {
+      position: fixed; inset: 0; overflow: hidden; cursor: grab;
+      background: radial-gradient(circle at 20% 20%, #0f1a33 0%, #070b14 65%);
+    }
+    #canvas-wrap.dragging { cursor: grabbing; }
+    canvas#graph { display: block; width: 100%; height: 100%; }
+
+    /* Floating Glass Top Bar */
+    header.topbar {
+      position: fixed; top: 14px; left: 14px; right: 14px; height: 54px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 16px; border-radius: 14px;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      z-index: 20; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.96rem; white-space: nowrap; }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--note);
+      box-shadow: 0 0 12px var(--note);
+    }
+    .brand-dot.demo { background: var(--service); box-shadow: 0 0 12px var(--service); }
+    .mode-pill {
+      font-size: 0.72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+      border: 1px solid var(--border-strong); background: rgba(255,255,255,0.04);
+      color: var(--muted); cursor: pointer;
+    }
+    .mode-pill.live { color: #6ee7b7; border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.12); }
+    .mode-pill.demo { color: #fcd34d; border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.12); }
+
+    .search-box {
+      flex: 1; max-width: 440px; display: flex; align-items: center; gap: 8px;
+      background: rgba(2, 6, 23, 0.7); border: 1px solid var(--border);
+      border-radius: 10px; padding: 6px 12px;
+    }
+    .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.18); }
+    .search-box input {
+      flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-size: 0.88rem;
+    }
+    .search-box kbd {
+      font-size: 0.7rem; color: var(--muted); border: 1px solid var(--border);
+      border-radius: 4px; padding: 1px 5px;
+    }
+
+    .actions { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: 9px; font-size: 0.82rem; font-weight: 600;
+      border: 1px solid var(--border); background: rgba(30, 41, 59, 0.75); color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { background: rgba(51, 65, 85, 0.9); border-color: var(--border-strong); }
+    .btn.primary { background: linear-gradient(135deg, #2563eb, #0284c7); border-color: rgba(56,189,248,0.4); color: #fff; }
+    .btn.primary:hover { filter: brightness(1.1); }
+    .btn.emerald { background: linear-gradient(135deg, #059669, #10b981); border-color: rgba(52,211,153,0.4); color: #fff; }
+    .btn.amber { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
+
+    /* Left Filter & Legend Rail */
+    aside.left-rail {
+      position: fixed; top: 82px; left: 14px; width: 248px;
+      display: flex; flex-direction: column; gap: 10px; z-index: 15;
+      pointer-events: none;
+    }
+    .card {
+      pointer-events: auto;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 13px;
+      padding: 13px 14px; backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.38);
+    }
+    .card h3 {
+      margin: 0 0 10px 0; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); display: flex; align-items: center; justify-content: space-between;
+    }
+    .filter-list { display: flex; flex-direction: column; gap: 6px; }
+    .filter-item {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 0.83rem; padding: 5px 8px; border-radius: 8px; cursor: pointer;
+      transition: background 0.12s;
+    }
+    .filter-item:hover { background: rgba(255,255,255,0.05); }
+    .filter-item.off { opacity: 0.4; }
+    .filter-left { display: flex; align-items: center; gap: 8px; }
+    .swatch { width: 10px; height: 10px; border-radius: 3px; }
+    .count-badge {
+      font-size: 0.72rem; color: var(--muted); background: rgba(255,255,255,0.06);
+      padding: 1px 7px; border-radius: 999px;
+    }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat {
+      background: rgba(2,6,23,0.55); border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .stat-val { font-size: 1.15rem; font-weight: 700; color: #f8fafc; }
+    .stat-lbl { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    /* Right Inspector Drawer */
+    aside.inspector {
+      position: fixed; top: 82px; right: 14px; bottom: 68px; width: 390px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      backdrop-filter: blur(16px); z-index: 16; display: flex; flex-direction: column;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.5);
+      transform: translateX(420px); transition: transform 0.22s cubic-bezier(.22,1,.36,1);
+    }
+    aside.inspector.open { transform: translateX(0); }
+    .insp-head {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .insp-type {
+      display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; padding: 2px 8px; border-radius: 999px; margin-bottom: 5px;
+    }
+    .insp-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: #f8fafc; line-height: 1.3; }
+    .insp-sub { font-size: 0.78rem; color: var(--muted); margin-top: 3px; font-family: ui-monospace, monospace; }
+    .icon-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      width: 28px; height: 28px; border-radius: 7px; cursor: pointer; font-size: 1rem;
+      display: grid; place-items: center;
+    }
+    .icon-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
+    .insp-body { flex: 1; overflow-y: auto; padding: 14px 16px; font-size: 0.86rem; line-height: 1.55; }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+    .tag {
+      font-size: 0.72rem; padding: 2px 8px; border-radius: 6px;
+      background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .md-box {
+      background: rgba(2, 6, 23, 0.65); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; white-space: pre-wrap; font-size: 0.83rem; color: #cbd5e1;
+      max-height: 280px; overflow-y: auto;
+    }
+    .wikilink {
+      color: #34d399; text-decoration: underline; text-decoration-style: dotted;
+      cursor: pointer; font-weight: 600;
+    }
+    .edge-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .edge-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; border-radius: 8px; background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border); cursor: pointer; font-size: 0.8rem;
+    }
+    .edge-row:hover { border-color: var(--accent); background: rgba(56,189,248,0.08); }
+    .rel-badge {
+      font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+      background: rgba(99, 102, 241, 0.18); color: #a5b4fc; font-family: ui-monospace, monospace;
+    }
+
+    /* Bottom Controls & Activity Dock */
+    .bottom-dock {
+      position: fixed; left: 14px; right: 14px; bottom: 14px; height: 42px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      pointer-events: none; z-index: 15;
+    }
+    .dock-group {
+      pointer-events: auto; display: flex; align-items: center; gap: 6px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+      padding: 4px 8px; backdrop-filter: blur(12px);
+    }
+    .status-ticker {
+      pointer-events: auto; flex: 1; max-width: 640px; height: 38px;
+      display: flex; align-items: center; gap: 10px; padding: 0 14px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+      backdrop-filter: blur(12px); font-size: 0.8rem; color: var(--muted);
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    .status-ticker strong { color: #e2e8f0; }
+
+    /* Pipeline Banner Toast */
+    #pipeline-banner {
+      position: fixed; top: 82px; left: 50%; transform: translateX(-50%) translateY(-16px);
+      opacity: 0; pointer-events: none; z-index: 25;
+      background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 12px; padding: 10px 18px; font-size: 0.84rem; font-weight: 600;
+      color: #e0f2fe; box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+      transition: all 0.25s ease; display: flex; align-items: center; gap: 10px;
+    }
+    #pipeline-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .pulse-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: #38bdf8;
+      animation: pulse 1.1s infinite;
+    }
+    @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.6); opacity: 0.4; } }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px); z-index: 40; display: none; place-items: center;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(540px, 92vw); background: var(--panel-solid);
+      border: 1px solid var(--border-strong); border-radius: 16px; padding: 20px 22px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .modal h2 { margin: 0 0 14px; font-size: 1.1rem; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    .field input, .field select, .field textarea {
+      width: 100%; background: #020617; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; color: var(--text); font-size: 0.86rem; font-family: inherit;
+    }
+    .field textarea { min-height: 120px; font-family: ui-monospace, monospace; resize: vertical; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap">
+    <canvas id="graph"></canvas>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span id="status-dot" class="brand-dot demo"></span>
+      <span>Context Layer Canvas</span>
+      <button id="mode-pill" class="mode-pill demo" title="Switch between Live Server & Interactive Demo">DEMO EXPLORER</button>
+    </div>
+
+    <div class="search-box">
+      <span style="color:var(--muted)">⌕</span>
+      <input id="search-input" type="text" placeholder="Hybrid GraphRAG search (notes, repos, entities, tags)..." />
+      <kbd>/</kbd>
+    </div>
+
+    <div class="actions">
+      <button id="btn-simulate" class="btn amber" title="Animate a live GitHub Commit -> Authoring Agent -> PR -> Ingestion Agent -> Graph update">▶ Simulate Commit Flow</button>
+      <button id="btn-new-note" class="btn emerald">+ Atomic Note</button>
+      <button id="btn-ask" class="btn primary">✦ Ask GraphRAG</button>
+      <button id="btn-connect" class="btn">⚙ Connect</button>
+    </div>
+  </header>
+
+  <div id="pipeline-banner"><span class="pulse-dot"></span><span id="pipeline-text">Running pipeline...</span></div>
+
+  <aside class="left-rail">
+    <div class="card">
+      <h3>Knowledge Graph <span id="zoom-readout" style="font-family:monospace">100%</span></h3>
+      <div class="stats-grid">
+        <div class="stat"><div class="stat-val" id="stat-nodes">0</div><div class="stat-lbl">Graph Nodes</div></div>
+        <div class="stat"><div class="stat-val" id="stat-edges">0</div><div class="stat-lbl">Typed Edges</div></div>
+        <div class="stat"><div class="stat-val" id="stat-notes">0</div><div class="stat-lbl">Atomic Notes</div></div>
+        <div class="stat"><div class="stat-val" id="stat-repos">0</div><div class="stat-lbl">Tracked Repos</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Node Layers</h3>
+      <div class="filter-list" id="filter-list"></div>
+    </div>
+
+    <div class="card">
+      <h3>Canvas Controls</h3>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <button id="btn-physics" class="btn" style="justify-content:center">Physics Layout: ON</button>
+        <button id="btn-edges" class="btn" style="justify-content:center">Edge Labels: ON</button>
+        <button id="btn-reconcile" class="btn" style="justify-content:center">↻ Run Nightly Reconcile</button>
+      </div>
+    </div>
+  </aside>
+
+  <aside id="inspector" class="inspector">
+    <div class="insp-head">
+      <div>
+        <span id="insp-type" class="insp-type">NOTE</span>
+        <h2 id="insp-title" class="insp-title">Select a node</h2>
+        <div id="insp-sub" class="insp-sub"></div>
+      </div>
+      <button id="insp-close" class="icon-btn" title="Close">✕</button>
+    </div>
+    <div class="insp-body" id="insp-body"></div>
+  </aside>
+
+  <div class="bottom-dock">
+    <div class="dock-group">
+      <button id="btn-zoom-in" class="icon-btn" title="Zoom In">+</button>
+      <button id="btn-zoom-out" class="icon-btn" title="Zoom Out">−</button>
+      <button id="btn-fit" class="btn" style="padding:4px 10px;font-size:0.76rem">Fit Canvas</button>
+      <button id="btn-reset-pins" class="btn" style="padding:4px 10px;font-size:0.76rem">Unpin All</button>
+    </div>
+    <div class="status-ticker" id="status-ticker">
+      <strong>Pipeline Ready:</strong> Drag any card to arrange your spatial canvas • Click a node to inspect frontmatter, Markdown &amp; [[wikilinks]].
+    </div>
+  </div>
+
+  <!-- Connect / Settings Modal -->
+  <div id="modal-connect" class="modal-backdrop">
+    <div class="modal">
+      <h2>Connect to Knowledge Server</h2>
+      <div class="field">
+        <label>Knowledge Server URL</label>
+        <input id="cfg-url" type="text" placeholder="https://context-layer-knowledge-server.amilawjsr.workers.dev" />
+      </div>
+      <div class="field">
+        <label>Bearer API Key (KNOWLEDGE_API_KEY)</label>
+        <input id="cfg-key" type="password" placeholder="ctx_..." />
+      </div>
+      <div id="cfg-msg" style="font-size:0.8rem;color:var(--muted);min-height:20px;"></div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModals()">Cancel</button>
+        <button id="btn-use-demo" class="btn amber">Use Demo Explorer</button>
+        <button id="btn-save-connect" class="btn primary">Connect Live</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Atomic Note Modal -->
+  <div id="modal-note" class="modal-backdrop">
+    <div class="modal">
+      <h2>Create &amp; Ingest Atomic Knowledge Note</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="field">
+          <label>Repository (owner/name)</label>
+          <input id="note-repo" type="text" value="amilawjsr/context-layer" />
+        </div>
+        <div class="field">
+          <label>Note Type</label>
+          <select id="note-type">
+            <option value="architecture">architecture</option>
+            <option value="feature">feature</option>
+            <option value="decision">decision</option>
+            <option value="pattern">pattern</option>
+            <option value="bugfix">bugfix</option>
+            <option value="api">api</option>
+            <option value="concept">concept</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Title</label>
+        <input id="note-title" type="text" placeholder="e.g. Hybrid RRF Search Ranking Strategy" />
+      </div>
+      <div class="field">
+        <label>Tags (comma-separated)</label>
+        <input id="note-tags" type="text" placeholder="graphrag, pgvector, search" />
+      </div>
+      <div class="field">
+        <label>Markdown Body (use [[repo/note-slug]] to create graph edges)</label>
+        <textarea id="note-body" placeholder="# Summary&#10;&#10;Concise atomic note (&lt;= 200 lines)...&#10;&#10;## Related&#10;- [[_meta/welcome]]"></textarea>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModals()">Cancel</button>
+        <button id="btn-submit-note" class="btn emerald">Ingest into Graph+Vector Store</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ask GraphRAG Modal -->
+  <div id="modal-ask" class="modal-backdrop">
+    <div class="modal">
+      <h2>✦ Ask Your Context Layer (GraphRAG)</h2>
+      <div class="field">
+        <label>Question across all your GitHub repositories</label>
+        <input id="ask-input" type="text" placeholder="How does my Context Layer keep Supabase synced with GitHub?" />
+      </div>
+      <div id="ask-result" class="md-box" style="min-height:110px;">Ask a question to synthesize grounded answers from atomic notes and graph edges.</div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModals()">Close</button>
+        <button id="btn-run-ask" class="btn primary">Synthesize Answer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TYPE_META = {
+      repo:       { label: "Repositories", color: "#6366f1", bg: "rgba(99,102,241,0.16)" },
+      note:       { label: "Atomic Notes", color: "#10b981", bg: "rgba(16,185,129,0.16)" },
+      service:    { label: "Agents & Services", color: "#f59e0b", bg: "rgba(245,158,11,0.16)" },
+      technology: { label: "Tech & Entities", color: "#a855f7", bg: "rgba(168,85,247,0.16)" },
+      concept:    { label: "Concepts & Decisions", color: "#38bdf8", bg: "rgba(56,189,248,0.16)" },
+    };
+    const normalizeType = (t) => TYPE_META[t] ? t : (t === "module" || t === "decision" ? "concept" : "technology");
+
+    // Rich Interactive Demo Dataset (reflecting user's actual architecture & workspace repos)
+    function createDemoData() {
+      const notes = [
+        {
+          id: "_meta/welcome",
+          repo: "amilawjsr/knowledge-repo",
+          file_path: "notes/_meta/welcome.md",
+          title: "Personal GitHub Context Layer Overview",
+          note_type: "architecture",
+          summary: "End-to-end architecture: GitHub App webhooks -> Authoring Agent -> knowledge-repo PRs -> Ingestion Agent -> Supabase Graph+Vector -> MCP Knowledge Server.",
+          tags: ["context-layer", "graphrag", "mcp", "cloudflare", "supabase"],
+          source_commits: ["e1d12a5"],
+          source_prs: [],
+          content: "# Personal GitHub Context Layer Overview\n\n## Pipeline\n1. GitHub App watches all repos in `amilawjsr`.\n2. [[context-layer/authoring-agent-pipeline]] opens atomic PRs (<= 200 lines).\n3. [[context-layer/hybrid-graphrag-schema]] stores pgvector embeddings + typed graph edges.\n4. [[context-layer/universal-mcp-server]] serves Antigravity, VS Code Copilot, Claude Code, Cursor & Codex."
+        },
+        {
+          id: "context-layer/authoring-agent-pipeline",
+          repo: "amilawjsr/context-layer",
+          file_path: "notes/context-layer/authoring-agent-pipeline.md",
+          title: "Authoring Agent Async PR Workflow",
+          note_type: "architecture",
+          summary: "Distills commit diffs, PRs, and new repos via Gemini 2.5 Flash into <=200-line atomic Markdown notes with YAML frontmatter and opens review PRs.",
+          tags: ["authoring-agent", "gemini", "webhooks", "github-app"],
+          source_commits: ["e8af0c1"],
+          source_prs: ["#1"],
+          content: "# Authoring Agent Async PR Workflow\n\n## How it Works\n- Receives HMAC-SHA256 verified webhook at `POST /webhooks/github`.\n- Returns `202 Accepted` immediately; runs asynchronously in `ctx.waitUntil`.\n- Fetches existing notes for the repo to avoid duplicates.\n- Opens a structured PR in `amilawjsr/knowledge-repo`.\n\n## Related\n- [[_meta/welcome]]\n- [[context-layer/hybrid-graphrag-schema]]"
+        },
+        {
+          id: "context-layer/hybrid-graphrag-schema",
+          repo: "amilawjsr/context-layer",
+          file_path: "notes/context-layer/hybrid-graphrag-schema.md",
+          title: "Supabase pgvector + Property Graph Schema",
+          note_type: "decision",
+          summary: "Combines 768-dim Matryoshka Gemini embeddings (HNSW), Postgres tsvector FTS, Reciprocal Rank Fusion (RRF), and recursive CTE multi-hop graph traversal.",
+          tags: ["supabase", "pgvector", "rrf", "knowledge-graph"],
+          source_commits: ["e8af0c1"],
+          source_prs: ["#2"],
+          content: "# Supabase pgvector + Property Graph Schema\n\n## Why Postgres for Graph+Vector\n- 100% free tier (500MB), kept warm daily by Nightly Reconciliation Cron.\n- Single SQL RPC `hybrid_graph_search` fuses vector + BM25 via RRF and returns 1-hop neighbors.\n- `traverse_knowledge_graph` walks 1–3 hops using recursive CTEs.\n\n## Related\n- [[context-layer/universal-mcp-server]]"
+        },
+        {
+          id: "context-layer/universal-mcp-server",
+          repo: "amilawjsr/context-layer",
+          file_path: "notes/context-layer/universal-mcp-server.md",
+          title: "Streamable HTTP MCP & IDE Plugins",
+          note_type: "api",
+          summary: "Implements JSON-RPC 2.0 MCP over HTTP at /mcp powering Antigravity plugin, VS Code @context Copilot participant, Claude Code, Cursor, and Codex.",
+          tags: ["mcp", "antigravity", "vscode", "copilot"],
+          source_commits: ["e59eea8"],
+          source_prs: ["#3"],
+          content: "# Streamable HTTP MCP & IDE Plugins\n\n## Exposed Tools\n- `search_knowledge` (Hybrid GraphRAG)\n- `get_note` (Full markdown + neighbors)\n- `explore_graph` (Multi-hop traversal)\n- `get_repo_context` & `ask_context`\n\n## Related\n- [[_meta/welcome]]\n- [[context-layer/hybrid-graphrag-schema]]"
+        },
+        {
+          id: "study-py/spaced-repetition-engine",
+          repo: "amilawjsr/study-py",
+          file_path: "notes/study-py/spaced-repetition-engine.md",
+          title: "Spaced Repetition & Python Curriculum",
+          note_type: "feature",
+          summary: "Interactive Python learning app combining browser Python execution with spaced-repetition scheduling and visual concept walkthroughs.",
+          tags: ["python", "education", "spaced-repetition"],
+          source_commits: ["a91c2f0"],
+          source_prs: [],
+          content: "# Spaced Repetition & Python Curriculum\n\n## Modules\n- `python-engine.js`: In-browser Python runner.\n- `spaced-repetition.js`: Adaptive review intervals.\n- `visuals.js`: Interactive state visualizations.\n\n## Related\n- [[_meta/welcome]]"
+        }
+      ];
+
+      const nodes = [
+        { id: "repo:amilawjsr/knowledge-repo", node_type: "repo", label: "amilawjsr/knowledge-repo", repo: "amilawjsr/knowledge-repo" },
+        { id: "repo:amilawjsr/context-layer", node_type: "repo", label: "amilawjsr/context-layer", repo: "amilawjsr/context-layer" },
+        { id: "repo:amilawjsr/study-py", node_type: "repo", label: "amilawjsr/study-py", repo: "amilawjsr/study-py" },
+        { id: "note:_meta/welcome", node_type: "note", label: "Context Layer Overview", repo: "amilawjsr/knowledge-repo", note_id: "_meta/welcome" },
+        { id: "note:context-layer/authoring-agent-pipeline", node_type: "note", label: "Authoring Agent PR Workflow", repo: "amilawjsr/context-layer", note_id: "context-layer/authoring-agent-pipeline" },
+        { id: "note:context-layer/hybrid-graphrag-schema", node_type: "note", label: "Supabase pgvector + Graph", repo: "amilawjsr/context-layer", note_id: "context-layer/hybrid-graphrag-schema" },
+        { id: "note:context-layer/universal-mcp-server", node_type: "note", label: "Streamable HTTP MCP & IDEs", repo: "amilawjsr/context-layer", note_id: "context-layer/universal-mcp-server" },
+        { id: "note:study-py/spaced-repetition-engine", node_type: "note", label: "Spaced Repetition Engine", repo: "amilawjsr/study-py", note_id: "study-py/spaced-repetition-engine" },
+        { id: "entity:authoring-agent", node_type: "service", label: "Authoring Agent (Gemini)", repo: "amilawjsr/context-layer" },
+        { id: "entity:ingestion-agent", node_type: "service", label: "Ingestion Agent (768d)", repo: "amilawjsr/context-layer" },
+        { id: "entity:reconciliation-agent", node_type: "service", label: "Nightly Reconciler (Cron)", repo: "amilawjsr/context-layer" },
+        { id: "entity:knowledge-server", node_type: "service", label: "Knowledge Server (MCP)", repo: "amilawjsr/context-layer" },
+        { id: "entity:supabase-pgvector", node_type: "technology", label: "Supabase pgvector + Graph", repo: "amilawjsr/context-layer" },
+        { id: "entity:cloudflare-workers", node_type: "technology", label: "Cloudflare Workers", repo: "amilawjsr/context-layer" },
+      ];
+
+      const edges = [
+        { source_id: "note:_meta/welcome", target_id: "repo:amilawjsr/knowledge-repo", relation: "BELONGS_TO" },
+        { source_id: "note:context-layer/authoring-agent-pipeline", target_id: "repo:amilawjsr/context-layer", relation: "BELONGS_TO" },
+        { source_id: "note:context-layer/hybrid-graphrag-schema", target_id: "repo:amilawjsr/context-layer", relation: "BELONGS_TO" },
+        { source_id: "note:context-layer/universal-mcp-server", target_id: "repo:amilawjsr/context-layer", relation: "BELONGS_TO" },
+        { source_id: "note:study-py/spaced-repetition-engine", target_id: "repo:amilawjsr/study-py", relation: "BELONGS_TO" },
+        { source_id: "note:_meta/welcome", target_id: "note:context-layer/authoring-agent-pipeline", relation: "LINKS_TO" },
+        { source_id: "note:_meta/welcome", target_id: "note:context-layer/hybrid-graphrag-schema", relation: "LINKS_TO" },
+        { source_id: "note:_meta/welcome", target_id: "note:context-layer/universal-mcp-server", relation: "LINKS_TO" },
+        { source_id: "note:context-layer/authoring-agent-pipeline", target_id: "entity:authoring-agent", relation: "IMPLEMENTS" },
+        { source_id: "entity:authoring-agent", target_id: "repo:amilawjsr/knowledge-repo", relation: "MODIFIES" },
+        { source_id: "repo:amilawjsr/knowledge-repo", target_id: "entity:ingestion-agent", relation: "USES" },
+        { source_id: "entity:ingestion-agent", target_id: "entity:supabase-pgvector", relation: "MODIFIES" },
+        { source_id: "entity:reconciliation-agent", target_id: "entity:supabase-pgvector", relation: "DEPENDS_ON" },
+        { source_id: "entity:reconciliation-agent", target_id: "repo:amilawjsr/knowledge-repo", relation: "USES" },
+        { source_id: "entity:knowledge-server", target_id: "entity:supabase-pgvector", relation: "DEPENDS_ON" },
+        { source_id: "entity:knowledge-server", target_id: "entity:cloudflare-workers", relation: "USES" },
+        { source_id: "note:context-layer/universal-mcp-server", target_id: "entity:knowledge-server", relation: "IMPLEMENTS" },
+        { source_id: "note:context-layer/hybrid-graphrag-schema", target_id: "entity:supabase-pgvector", relation: "IMPLEMENTS" },
+      ];
+
+      return { nodes, edges, notes, events: [] };
+    }
+
+    // Application State
+    const state = {
+      mode: "demo",
+      serverUrl: localStorage.getItem("ctx_server_url") || (location.origin.startsWith("http") && !location.hostname.includes("localhost") ? location.origin : ""),
+      apiKey: localStorage.getItem("ctx_api_key") || "",
+      nodes: [],
+      edges: [],
+      notesById: new Map(),
+      hiddenTypes: new Set(),
+      searchQuery: "",
+      matchedIds: new Set(),
+      selectedId: null,
+      hoveredId: null,
+      physicsOn: true,
+      showEdgeLabels: true,
+      cam: { x: 0, y: 0, zoom: 1 },
+      pulses: [], // animated signals along edges
+      simCount: 0,
+    };
+
+    const canvas = document.getElementById("graph");
+    const ctx = canvas.getContext("2d");
+    const wrap = document.getElementById("canvas-wrap");
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = wrap.clientWidth * dpr;
+      canvas.height = wrap.clientHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function loadGraphData(data) {
+      const oldPos = new Map(state.nodes.map((n) => [n.id, { x: n.x, y: n.y, pinned: n.pinned }]));
+      state.notesById = new Map((data.notes || []).map((n) => [n.id, n]));
+
+      const count = (data.nodes || []).length || 1;
+      state.nodes = (data.nodes || []).map((n, i) => {
+        const prev = oldPos.get(n.id);
+        const angle = (i / count) * Math.PI * 2;
+        const ring = n.node_type === "repo" ? 170 : n.node_type === "service" ? 240 : 320;
+        const type = normalizeType(n.node_type);
+        const label = n.label || n.id;
+        const w = Math.min(220, Math.max(128, label.length * 7.6 + 34));
+        return {
+          ...n,
+          type,
+          w,
+          h: type === "note" ? 54 : 44,
+          x: prev ? prev.x : Math.cos(angle) * ring + (Math.random() - 0.5) * 40,
+          y: prev ? prev.y : Math.sin(angle) * ring + (Math.random() - 0.5) * 40,
+          vx: 0,
+          vy: 0,
+          pinned: prev ? prev.pinned : false,
+        };
+      });
+
+      const idSet = new Set(state.nodes.map((n) => n.id));
+      state.edges = (data.edges || []).filter((e) => idSet.has(e.source_id) && idSet.has(e.target_id));
+
+      updateStatsAndFilters();
+      fitToScreen();
+    }
+
+    function updateStatsAndFilters() {
+      document.getElementById("stat-nodes").textContent = state.nodes.length;
+      document.getElementById("stat-edges").textContent = state.edges.length;
+      document.getElementById("stat-notes").textContent = state.notesById.size;
+      const repos = new Set(state.nodes.filter((n) => n.type === "repo").map((n) => n.id));
+      document.getElementById("stat-repos").textContent = repos.size;
+
+      const list = document.getElementById("filter-list");
+      list.innerHTML = "";
+      for (const [key, meta] of Object.entries(TYPE_META)) {
+        const cnt = state.nodes.filter((n) => n.type === key).length;
+        const el = document.createElement("div");
+        el.className = "filter-item" + (state.hiddenTypes.has(key) ? " off" : "");
+        el.innerHTML = `<div class="filter-left"><span class="swatch" style="background:${meta.color}"></span><span>${meta.label}</span></div><span class="count-badge">${cnt}</span>`;
+        el.onclick = () => {
+          if (state.hiddenTypes.has(key)) state.hiddenTypes.delete(key);
+          else state.hiddenTypes.add(key);
+          updateStatsAndFilters();
+        };
+        list.appendChild(el);
+      }
+    }
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - wrap.clientWidth / 2) / state.cam.zoom + state.cam.x,
+        y: (sy - wrap.clientHeight / 2) / state.cam.zoom + state.cam.y,
+      };
+    }
+
+    function fitToScreen() {
+      const visible = state.nodes.filter((n) => !state.hiddenTypes.has(n.type));
+      if (!visible.length) return;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const n of visible) {
+        minX = Math.min(minX, n.x - n.w / 2);
+        maxX = Math.max(maxX, n.x + n.w / 2);
+        minY = Math.min(minY, n.y - n.h / 2);
+        maxY = Math.max(maxY, n.y + n.h / 2);
+      }
+      const pad = 140;
+      const spanX = Math.max(300, maxX - minX + pad * 2);
+      const spanY = Math.max(300, maxY - minY + pad * 2);
+      state.cam.x = (minX + maxX) / 2;
+      state.cam.y = (minY + maxY) / 2;
+      state.cam.zoom = Math.max(0.35, Math.min(1.25, Math.min(wrap.clientWidth / spanX, wrap.clientHeight / spanY)));
+      document.getElementById("zoom-readout").textContent = Math.round(state.cam.zoom * 100) + "%";
+    }
+
+    function flyToNode(nodeId) {
+      const target = state.nodes.find((n) => n.id === nodeId || n.note_id === nodeId || n.id === "note:" + nodeId);
+      if (!target) return;
+      state.selectedId = target.id;
+      state.cam.x = target.x;
+      state.cam.y = target.y;
+      state.cam.zoom = Math.max(state.cam.zoom, 1.05);
+      document.getElementById("zoom-readout").textContent = Math.round(state.cam.zoom * 100) + "%";
+      openInspector(target);
+    }
+
+    // Force-directed layout step
+    function stepPhysics() {
+      if (!state.physicsOn) return;
+      const nodes = state.nodes.filter((n) => !state.hiddenTypes.has(n.type));
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i], b = nodes[j];
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy) || 1;
+          const minDist = (a.w + b.w) * 0.52 + 45;
+          if (dist < 420) {
+            const rep = (dist < minDist ? 6800 : 2800) / (dist * dist);
+            const fx = (dx / dist) * rep;
+            const fy = (dy / dist) * rep;
+            if (!a.pinned) { a.vx -= fx; a.vy -= fy; }
+            if (!b.pinned) { b.vx += fx; b.vy += fy; }
+          }
+        }
+      }
+
+      for (const e of state.edges) {
+        const a = byId.get(e.source_id), b = byId.get(e.target_id);
+        if (!a || !b) continue;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ideal = 215;
+        const force = (dist - ideal) * 0.008;
+        const fx = (dx / dist) * force;
+        const fy = (dy / dist) * force;
+        if (!a.pinned) { a.vx += fx; a.vy += fy; }
+        if (!b.pinned) { b.vx -= fx; b.vy -= fy; }
+      }
+
+      for (const n of nodes) {
+        if (n.pinned) { n.vx = 0; n.vy = 0; continue; }
+        n.vx += (0 - n.x) * 0.00045;
+        n.vy += (0 - n.y) * 0.00045;
+        n.vx *= 0.84;
+        n.vy *= 0.84;
+        n.x += n.vx;
+        n.y += n.vy;
+      }
+    }
+
+    function drawRoundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function render() {
+      stepPhysics();
+
+      const W = wrap.clientWidth, H = wrap.clientHeight;
+      ctx.clearRect(0, 0, W, H);
+
+      // Infinite spatial dot grid
+      const gridSize = 36 * state.cam.zoom;
+      if (gridSize > 10) {
+        const offX = ((W / 2 - state.cam.x * state.cam.zoom) % gridSize + gridSize) % gridSize;
+        const offY = ((H / 2 - state.cam.y * state.cam.zoom) % gridSize + gridSize) % gridSize;
+        ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+        for (let x = offX; x < W; x += gridSize) {
+          for (let y = offY; y < H; y += gridSize) {
+            ctx.fillRect(x, y, 1.5, 1.5);
+          }
+        }
+      }
+
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(state.cam.zoom, state.cam.zoom);
+      ctx.translate(-state.cam.x, -state.cam.y);
+
+      const visibleNodes = state.nodes.filter((n) => !state.hiddenTypes.has(n.type));
+      const byId = new Map(visibleNodes.map((n) => [n.id, n]));
+
+      // Determine active neighborhood for focus highlighting
+      const focusId = state.hoveredId || state.selectedId;
+      const neighborSet = new Set();
+      if (focusId) {
+        neighborSet.add(focusId);
+        for (const e of state.edges) {
+          if (e.source_id === focusId) neighborSet.add(e.target_id);
+          if (e.target_id === focusId) neighborSet.add(e.source_id);
+        }
+      }
+
+      // Draw Edges
+      for (const e of state.edges) {
+        const a = byId.get(e.source_id), b = byId.get(e.target_id);
+        if (!a || !b) continue;
+        const isHighlighted = focusId && (e.source_id === focusId || e.target_id === focusId);
+        const dim = (focusId && !isHighlighted) || (state.matchedIds.size > 0 && !state.matchedIds.has(a.id) && !state.matchedIds.has(b.id));
+
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = isHighlighted ? "rgba(56, 189, 248, 0.85)" : dim ? "rgba(100, 116, 139, 0.14)" : "rgba(148, 163, 184, 0.34)";
+        ctx.lineWidth = isHighlighted ? 2.2 : 1.3;
+        ctx.stroke();
+
+        // Arrowhead at midpoint
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-4, -4);
+        ctx.lineTo(-4, 4);
+        ctx.closePath();
+        ctx.fillStyle = isHighlighted ? "#38bdf8" : dim ? "rgba(100,116,139,0.2)" : "rgba(148,163,184,0.55)";
+        ctx.fill();
+        ctx.restore();
+
+        if (state.showEdgeLabels && state.cam.zoom > 0.62 && !dim) {
+          ctx.font = "600 9px ui-monospace, monospace";
+          ctx.fillStyle = isHighlighted ? "#bae6fd" : "rgba(148, 163, 184, 0.72)";
+          ctx.textAlign = "center";
+          ctx.fillText(e.relation, mx, my - 7);
+        }
+      }
+
+      // Draw animated pipeline pulses
+      const now = performance.now();
+      state.pulses = state.pulses.filter((p) => now - p.start < p.duration);
+      for (const p of state.pulses) {
+        const a = byId.get(p.from), b = byId.get(p.to);
+        if (!a || !b) continue;
+        const t = (now - p.start) / p.duration;
+        const px = a.x + (b.x - a.x) * t;
+        const py = a.y + (b.y - a.y) * t;
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.fillStyle = p.color || "#38bdf8";
+        ctx.shadowColor = p.color || "#38bdf8";
+        ctx.shadowBlur = 16;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Draw Node Cards
+      for (const n of visibleNodes) {
+        const meta = TYPE_META[n.type] || TYPE_META.concept;
+        const isSelected = n.id === state.selectedId;
+        const isMatched = state.matchedIds.has(n.id);
+        const dim = (focusId && !neighborSet.has(n.id)) || (state.matchedIds.size > 0 && !isMatched);
+
+        ctx.save();
+        ctx.globalAlpha = dim ? 0.28 : 1;
+
+        const x = n.x - n.w / 2, y = n.y - n.h / 2;
+        drawRoundedRect(x, y, n.w, n.h, 11);
+        ctx.fillStyle = isSelected ? "#162447" : "#0f172a";
+        ctx.shadowColor = isSelected || isMatched ? meta.color : "rgba(0,0,0,0.55)";
+        ctx.shadowBlur = isSelected || isMatched ? 18 : 10;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.lineWidth = isSelected || isMatched ? 2.2 : 1.2;
+        ctx.strokeStyle = isSelected || isMatched ? meta.color : "rgba(148,163,184,0.28)";
+        ctx.stroke();
+
+        // Left colored accent bar
+        drawRoundedRect(x + 1, y + 8, 4, n.h - 16, 2);
+        ctx.fillStyle = meta.color;
+        ctx.fill();
+
+        // Type label
+        ctx.font = "700 9px ui-monospace, monospace";
+        ctx.fillStyle = meta.color;
+        ctx.textAlign = "left";
+        ctx.fillText((n.node_type || n.type).toUpperCase() + (n.pinned ? " • PINNED" : ""), x + 14, y + 16);
+
+        // Main Title
+        ctx.font = "600 12px ui-sans-serif, system-ui, sans-serif";
+        ctx.fillStyle = "#f8fafc";
+        const maxChars = Math.floor((n.w - 24) / 7.2);
+        const title = n.label.length > maxChars ? n.label.slice(0, maxChars - 1) + "…" : n.label;
+        ctx.fillText(title, x + 14, y + 33);
+
+        if (n.type === "note" && n.repo) {
+          ctx.font = "500 9.5px ui-monospace, monospace";
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillText(n.repo.split("/")[1] || n.repo, x + 14, y + 46);
+        }
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(render);
+    }
+
+    // Pointer Interaction (Pan, Zoom, Drag Node, Click Inspect)
+    let dragMode = null; // "pan" | "node"
+    let dragNode = null;
+    let dragStart = { x: 0, y: 0, camX: 0, camY: 0, moved: false };
+
+    function hitTestNode(wx, wy) {
+      for (let i = state.nodes.length - 1; i >= 0; i--) {
+        const n = state.nodes[i];
+        if (state.hiddenTypes.has(n.type)) continue;
+        if (wx >= n.x - n.w / 2 && wx <= n.x + n.w / 2 && wy >= n.y - n.h / 2 && wy <= n.y + n.h / 2) {
+          return n;
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener("pointerdown", (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+      const w = screenToWorld(sx, sy);
+      const hit = hitTestNode(w.x, w.y);
+      dragStart = { x: sx, y: sy, camX: state.cam.x, camY: state.cam.y, moved: false };
+      if (hit) {
+        dragMode = "node";
+        dragNode = hit;
+      } else {
+        dragMode = "pan";
+        wrap.classList.add("dragging");
+      }
+      canvas.setPointerCapture(ev.pointerId);
+    });
+
+    canvas.addEventListener("pointermove", (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+      const w = screenToWorld(sx, sy);
+
+      if (!dragMode) {
+        const hit = hitTestNode(w.x, w.y);
+        state.hoveredId = hit ? hit.id : null;
+        wrap.style.cursor = hit ? "pointer" : "grab";
+        return;
+      }
+
+      if (Math.hypot(sx - dragStart.x, sy - dragStart.y) > 4) dragStart.moved = true;
+
+      if (dragMode === "pan") {
+        state.cam.x = dragStart.camX - (sx - dragStart.x) / state.cam.zoom;
+        state.cam.y = dragStart.camY - (sy - dragStart.y) / state.cam.zoom;
+      } else if (dragMode === "node" && dragNode) {
+        dragNode.x = w.x;
+        dragNode.y = w.y;
+        dragNode.pinned = true;
+      }
+    });
+
+    canvas.addEventListener("pointerup", () => {
+      if (dragMode === "node" && dragNode && !dragStart.moved) {
+        state.selectedId = dragNode.id;
+        openInspector(dragNode);
+      } else if (dragMode === "pan" && !dragStart.moved) {
+        state.selectedId = null;
+        document.getElementById("inspector").classList.remove("open");
+      }
+      dragMode = null;
+      dragNode = null;
+      wrap.classList.remove("dragging");
+    });
+
+    canvas.addEventListener("wheel", (ev) => {
+      ev.preventDefault();
+      const factor = ev.deltaY < 0 ? 1.1 : 0.9;
+      state.cam.zoom = Math.max(0.25, Math.min(2.4, state.cam.zoom * factor));
+      document.getElementById("zoom-readout").textContent = Math.round(state.cam.zoom * 100) + "%";
+    }, { passive: false });
+
+    // Inspector Drawer
+    function openInspector(node) {
+      const insp = document.getElementById("inspector");
+      const meta = TYPE_META[node.type] || TYPE_META.concept;
+      const badge = document.getElementById("insp-type");
+      badge.textContent = (node.node_type || node.type).toUpperCase();
+      badge.style.background = meta.bg;
+      badge.style.color = meta.color;
+      document.getElementById("insp-title").textContent = node.label;
+      document.getElementById("insp-sub").textContent = node.id;
+
+      const note = node.note_id ? state.notesById.get(node.note_id) : null;
+      const bodyEl = document.getElementById("insp-body");
+      let html = "";
+
+      if (note) {
+        html += `<p style="margin-top:0;color:#cbd5e1">${escapeHtml(note.summary || "")}</p>`;
+        if (note.tags?.length) {
+          html += `<div class="tag-row">${note.tags.map((t) => `<span class="tag">#${escapeHtml(t)}</span>`).join("")}</div>`;
+        }
+        const linkedMd = escapeHtml(note.content || "").replace(
+          /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
+          (_, target, alias) => `<span class="wikilink" onclick="flyToNode('${target.trim()}')">[[${alias || target}]]</span>`
+        );
+        html += `<div style="font-size:0.72rem;color:var(--muted);margin-bottom:6px;font-weight:700;text-transform:uppercase">Atomic Note Markdown</div>`;
+        html += `<div class="md-box">${linkedMd}</div>`;
+      } else {
+        html += `<p style="margin-top:0;color:var(--muted)">Graph entity node in <code>${escapeHtml(node.repo || "global")}</code>. Click any connected neighbor below to traverse the graph.</p>`;
+      }
+
+      // Connected Edges
+      const connected = state.edges.filter((e) => e.source_id === node.id || e.target_id === node.id);
+      html += `<div style="font-size:0.72rem;color:var(--muted);margin:14px 0 6px;font-weight:700;text-transform:uppercase">Connected Graph Edges (${connected.length})</div>`;
+      html += `<div class="edge-list">`;
+      for (const e of connected) {
+        const isOut = e.source_id === node.id;
+        const otherId = isOut ? e.target_id : e.source_id;
+        const other = state.nodes.find((x) => x.id === otherId);
+        html += `<div class="edge-row" onclick="flyToNode('${otherId}')">
+          <span>${isOut ? "→" : "←"} ${escapeHtml(other ? other.label : otherId)}</span>
+          <span class="rel-badge">${escapeHtml(e.relation)}</span>
+        </div>`;
+      }
+      html += `</div>`;
+
+      bodyEl.innerHTML = html;
+      insp.classList.add("open");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // Pipeline Simulator: Visually shows Commit -> Webhook -> Authoring -> PR -> Ingestion -> Graph!
+    function showBanner(text) {
+      const b = document.getElementById("pipeline-banner");
+      document.getElementById("pipeline-text").textContent = text;
+      b.classList.add("show");
+    }
+    function hideBanner() {
+      document.getElementById("pipeline-banner").classList.remove("show");
+    }
+    function emitPulse(from, to, color) {
+      state.pulses.push({ from, to, color, start: performance.now(), duration: 950 });
+    }
+
+    document.getElementById("btn-simulate").onclick = async () => {
+      state.simCount++;
+      const stepWait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const topics = [
+        { slug: "jwt-refresh-rotation", title: "JWT Refresh Token Rotation", repo: "amilawjsr/context-layer", type: "security", tags: ["auth", "jwt", "security"] },
+        { slug: "webhook-hmac-guard", title: "Webhook HMAC-SHA256 Guard", repo: "amilawjsr/context-layer", type: "pattern", tags: ["webhooks", "crypto", "cloudflare"] },
+        { slug: "audio-synth-graph", title: "WebAudio Synth Node Graph", repo: "amilawjsr/study-py", type: "architecture", tags: ["webaudio", "frontend"] },
+      ];
+      const pick = topics[(state.simCount - 1) % topics.length];
+      const noteId = `${pick.repo.split("/")[1]}/${pick.slug}-${state.simCount}`;
+
+      showBanner(`1/4 GitHub Push detected on ${pick.repo} → Webhook 202 Accepted`);
+      emitPulse("repo:" + pick.repo, "entity:authoring-agent", "#f59e0b");
+      await stepWait(1050);
+
+      showBanner(`2/4 Authoring Agent (Gemini 2.5 Flash) drafting <=200-line atomic note → Opening PR in knowledge-repo`);
+      emitPulse("entity:authoring-agent", "repo:amilawjsr/knowledge-repo", "#38bdf8");
+      await stepWait(1100);
+
+      showBanner(`3/4 PR merged → Ingestion Agent embedding 768-dim chunks into Supabase pgvector & Graph`);
+      emitPulse("repo:amilawjsr/knowledge-repo", "entity:ingestion-agent", "#10b981");
+      await stepWait(900);
+      emitPulse("entity:ingestion-agent", "entity:supabase-pgvector", "#a855f7");
+      await stepWait(900);
+
+      // Spawn the new atomic note directly on the canvas!
+      const newNote = {
+        id: noteId,
+        repo: pick.repo,
+        file_path: `notes/${noteId}.md`,
+        title: pick.title,
+        note_type: pick.type,
+        summary: `Auto-authored atomic note generated from simulated commit on ${pick.repo}.`,
+        tags: pick.tags,
+        content: `# ${pick.title}\n\n## Context\nAutomatically synthesized by the Authoring Agent and indexed into Supabase Graph+Vector.\n\n## Related\n- [[_meta/welcome]]\n- [[context-layer/authoring-agent-pipeline]]`,
+      };
+      state.notesById.set(noteId, newNote);
+      const newNodeId = `note:${noteId}`;
+      state.nodes.push({
+        id: newNodeId,
+        node_type: "note",
+        type: "note",
+        label: pick.title,
+        repo: pick.repo,
+        note_id: noteId,
+        w: 195,
+        h: 54,
+        x: (Math.random() - 0.5) * 160,
+        y: (Math.random() - 0.5) * 160,
+        vx: 0,
+        vy: 0,
+        pinned: false,
+      });
+      state.edges.push(
+        { source_id: newNodeId, target_id: "repo:" + pick.repo, relation: "BELONGS_TO" },
+        { source_id: newNodeId, target_id: "note:_meta/welcome", relation: "LINKS_TO" }
+      );
+      updateStatsAndFilters();
+      flyToNode(newNodeId);
+
+      showBanner(`4/4 Live! "${pick.title}" is now searchable from Antigravity, VS Code Copilot & Claude Code.`);
+      document.getElementById("status-ticker").innerHTML = `<strong>Ingested:</strong> <code>${noteId}</code> added to Graph+Vector store and immediately queryable via MCP.`;
+      await stepWait(2400);
+      hideBanner();
+    };
+
+    // Live API Helpers
+    async function apiFetch(path, init = {}) {
+      const base = state.serverUrl.replace(/\/+$/, "");
+      const res = await fetch(`${base}${path}`, {
+        ...init,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${state.apiKey}`,
+          ...(init.headers || {}),
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+      return res.json();
+    }
+
+    async function connectLive() {
+      const url = document.getElementById("cfg-url").value.trim();
+      const key = document.getElementById("cfg-key").value.trim();
+      const msg = document.getElementById("cfg-msg");
+      if (!url || !key) {
+        msg.textContent = "Please enter both Knowledge Server URL and Bearer API Key.";
+        return;
+      }
+      msg.textContent = "Connecting to Knowledge Server...";
+      state.serverUrl = url;
+      state.apiKey = key;
+      try {
+        const snapshot = await apiFetch("/api/canvas");
+        localStorage.setItem("ctx_server_url", url);
+        localStorage.setItem("ctx_api_key", key);
+        state.mode = "live";
+        updateModeUI();
+        loadGraphData(snapshot);
+        document.getElementById("status-ticker").innerHTML = `<strong>Connected Live:</strong> Loaded ${snapshot.nodes.length} nodes &amp; ${snapshot.notes.length} atomic notes from Supabase Graph+Vector.`;
+        closeModals();
+      } catch (err) {
+        msg.textContent = "Connection failed: " + err.message;
+      }
+    }
+
+    function updateModeUI() {
+      const dot = document.getElementById("status-dot");
+      const pill = document.getElementById("mode-pill");
+      if (state.mode === "live") {
+        dot.className = "brand-dot";
+        pill.className = "mode-pill live";
+        pill.textContent = "LIVE SERVER";
+      } else {
+        dot.className = "brand-dot demo";
+        pill.className = "mode-pill demo";
+        pill.textContent = "DEMO EXPLORER";
+      }
+    }
+
+    // Search
+    const searchInput = document.getElementById("search-input");
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      state.searchQuery = q;
+      state.matchedIds.clear();
+      if (!q) return;
+      for (const n of state.nodes) {
+        const note = n.note_id ? state.notesById.get(n.note_id) : null;
+        const hay = `${n.id} ${n.label} ${n.repo || ""} ${note?.summary || ""} ${(note?.tags || []).join(" ")}`.toLowerCase();
+        if (hay.includes(q)) state.matchedIds.add(n.id);
+      }
+    });
+    window.addEventListener("keydown", (ev) => {
+      if (ev.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+        ev.preventDefault();
+        searchInput.focus();
+      } else if (ev.key === "Escape") {
+        closeModals();
+      }
+    });
+
+    // Modals & Buttons
+    function closeModals() {
+      document.querySelectorAll(".modal-backdrop").forEach((m) => m.classList.remove("open"));
+    }
+    window.closeModals = closeModals;
+    window.flyToNode = flyToNode;
+
+    document.getElementById("insp-close").onclick = () => document.getElementById("inspector").classList.remove("open");
+    document.getElementById("btn-connect").onclick = () => {
+      document.getElementById("cfg-url").value = state.serverUrl;
+      document.getElementById("cfg-key").value = state.apiKey;
+      document.getElementById("cfg-msg").textContent = "";
+      document.getElementById("modal-connect").classList.add("open");
+    };
+    document.getElementById("mode-pill").onclick = () => document.getElementById("btn-connect").click();
+    document.getElementById("btn-save-connect").onclick = connectLive;
+    document.getElementById("btn-use-demo").onclick = () => {
+      state.mode = "demo";
+      updateModeUI();
+      loadGraphData(createDemoData());
+      closeModals();
+    };
+
+    document.getElementById("btn-new-note").onclick = () => document.getElementById("modal-note").classList.add("open");
+    document.getElementById("btn-submit-note").onclick = async () => {
+      const repo = document.getElementById("note-repo").value.trim() || "amilawjsr/context-layer";
+      const type = document.getElementById("note-type").value;
+      const title = document.getElementById("note-title").value.trim();
+      const tags = document.getElementById("note-tags").value.split(",").map((s) => s.trim()).filter(Boolean);
+      const body = document.getElementById("note-body").value.trim();
+      if (!title || !body) return alert("Title and Markdown body are required.");
+
+      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const repoShort = repo.split("/")[1] || repo;
+      const noteId = `${repoShort}/${slug}`;
+      const filePath = `notes/${noteId}.md`;
+      const rawMarkdown = `---\nid: "${noteId}"\ntitle: "${title}"\nrepo: "${repo}"\ntype: ${type}\nsummary: "${body.slice(0, 140).replace(/\s+/g, " ")}"\ntags: [${tags.map((t) => `"${t}"`).join(", ")}]\nupdated_at: "${new Date().toISOString()}"\n---\n\n${body}\n`;
+
+      if (state.mode === "live") {
+        try {
+          showBanner("Ingesting & embedding note into Supabase Graph+Vector...");
+          await apiFetch("/api/ingest", { method: "POST", body: JSON.stringify({ rawNote: { filePath, content: rawMarkdown }, force: true }) });
+          const snapshot = await apiFetch("/api/canvas");
+          loadGraphData(snapshot);
+          flyToNode("note:" + noteId);
+          closeModals();
+        } catch (err) {
+          alert("Ingest failed: " + err.message);
+        } finally {
+          hideBanner();
+        }
+      } else {
+        const links = [...body.matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g)].map((m) => m[1].trim());
+        state.notesById.set(noteId, { id: noteId, repo, file_path: filePath, title, note_type: type, summary: body.slice(0, 140), tags, content: body });
+        const nid = `note:${noteId}`;
+        state.nodes.push({ id: nid, node_type: "note", type: "note", label: title, repo, note_id: noteId, w: 195, h: 54, x: 0, y: 0, vx: 0, vy: 0, pinned: false });
+        if (state.nodes.some((n) => n.id === "repo:" + repo)) {
+          state.edges.push({ source_id: nid, target_id: "repo:" + repo, relation: "BELONGS_TO" });
+        }
+        for (const l of links) {
+          const tid = l.startsWith("note:") ? l : "note:" + l;
+          if (state.nodes.some((n) => n.id === tid)) state.edges.push({ source_id: nid, target_id: tid, relation: "LINKS_TO" });
+        }
+        updateStatsAndFilters();
+        flyToNode(nid);
+        closeModals();
+      }
+    };
+
+    document.getElementById("btn-ask").onclick = () => document.getElementById("modal-ask").classList.add("open");
+    document.getElementById("btn-run-ask").onclick = async () => {
+      const q = document.getElementById("ask-input").value.trim();
+      const out = document.getElementById("ask-result");
+      if (!q) return;
+      if (state.mode === "live") {
+        out.textContent = "Querying Hybrid GraphRAG (pgvector + FTS + RRF + Gemini)...";
+        try {
+          const res = await apiFetch("/api/ask", { method: "POST", body: JSON.stringify({ question: q }) });
+          out.textContent = res.answer;
+        } catch (err) {
+          out.textContent = "Error: " + err.message;
+        }
+      } else {
+        const matches = [...state.notesById.values()].filter((n) =>
+          `${n.title} ${n.summary} ${n.content}`.toLowerCase().includes(q.toLowerCase().split(" ")[0])
+        );
+        out.textContent = matches.length
+          ? `Demo GraphRAG Synthesis:\n\nBased on ${matches.map((m) => `[${m.id}]`).join(", ")}:\n` + matches.map((m) => `• ${m.title}: ${m.summary}`).join("\n")
+          : "No direct demo match — connect to your live Knowledge Server for full 768-dim Gemini semantic retrieval!";
+      }
+    };
+
+    document.getElementById("btn-reconcile").onclick = async () => {
+      if (state.mode === "live") {
+        showBanner("Running Nightly Reconciliation Agent...");
+        try {
+          const res = await apiFetch("/api/reconcile", { method: "POST", body: JSON.stringify({}) });
+          document.getElementById("status-ticker").innerHTML = `<strong>Reconciliation Done:</strong> Checked ${res.report.notesChecked} notes &amp; ${res.report.reposChecked} repos (${res.report.discrepanciesFixed} fixed).`;
+          const snapshot = await apiFetch("/api/canvas");
+          loadGraphData(snapshot);
+        } catch (err) {
+          alert("Reconcile failed: " + err.message);
+        } finally {
+          hideBanner();
+        }
+      } else {
+        showBanner("Nightly Reconciliation Agent: Verified 5 notes & 3 repos — 0 discrepancies!");
+        emitPulse("entity:reconciliation-agent", "repo:amilawjsr/knowledge-repo", "#34d399");
+        emitPulse("entity:reconciliation-agent", "entity:supabase-pgvector", "#34d399");
+        setTimeout(hideBanner, 2200);
+      }
+    };
+
+    document.getElementById("btn-physics").onclick = (e) => {
+      state.physicsOn = !state.physicsOn;
+      e.target.textContent = `Physics Layout: ${state.physicsOn ? "ON" : "OFF"}`;
+    };
+    document.getElementById("btn-edges").onclick = (e) => {
+      state.showEdgeLabels = !state.showEdgeLabels;
+      e.target.textContent = `Edge Labels: ${state.showEdgeLabels ? "ON" : "OFF"}`;
+    };
+    document.getElementById("btn-zoom-in").onclick = () => { state.cam.zoom = Math.min(2.4, state.cam.zoom * 1.2); document.getElementById("zoom-readout").textContent = Math.round(state.cam.zoom * 100) + "%"; };
+    document.getElementById("btn-zoom-out").onclick = () => { state.cam.zoom = Math.max(0.25, state.cam.zoom / 1.2); document.getElementById("zoom-readout").textContent = Math.round(state.cam.zoom * 100) + "%"; };
+    document.getElementById("btn-fit").onclick = fitToScreen;
+    document.getElementById("btn-reset-pins").onclick = () => { state.nodes.forEach((n) => (n.pinned = false)); };
+
+    // Boot
+    updateModeUI();
+    loadGraphData(createDemoData());
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

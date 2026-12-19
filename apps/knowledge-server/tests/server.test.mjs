@@ -24,6 +24,14 @@ test("GET / renders 1-click GitHub App Manifest setup page", async () => {
   assert.match(html, /amilawjsr\/knowledge-repo/);
 });
 
+test("GET /canvas serves the interactive Visual Knowledge Canvas", async () => {
+  const res = await worker.fetch(new Request("https://example.workers.dev/canvas"), mockEnv);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /Context Layer Canvas/);
+  assert.match(html, /Simulate Commit Flow/);
+});
+
 test("POST /mcp rejects unauthorized requests", async () => {
   const res = await worker.fetch(
     new Request("https://example.workers.dev/mcp", {

@@ -66,6 +66,12 @@ setupRouter.get("/", (c) => {
   <p>Automated personal GitHub context layer watching <strong>${c.env.GITHUB_OWNER}</strong> and authoring atomic knowledge notes into <code>${c.env.KNOWLEDGE_REPO}</code>.</p>
 
   <div class="card">
+    <h2>0. Visual Knowledge Management Canvas</h2>
+    <p>Explore your interactive Knowledge Graph, inspect atomic notes &amp; <code>[[wikilinks]]</code>, simulate the GitHub-to-Graph pipeline, and manage notes visually.</p>
+    <a href="${origin}/canvas" style="display:inline-block;background:#10b981;color:#fff;text-decoration:none;border-radius:8px;padding:10px 18px;font-weight:600;">Open Visual Knowledge Canvas →</a>
+  </div>
+
+  <div class="card">
     <h2>1. Connect ALL GitHub Repositories (1-Click GitHub App)</h2>
     <p>Install a private GitHub App on your account to automatically receive webhooks for <strong>every current and future repository</strong> (commits, PRs, new repos, releases).</p>
     <form action="https://github.com/settings/apps/new" method="post">

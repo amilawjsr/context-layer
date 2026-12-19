@@ -81,6 +81,17 @@ apiRouter.get("/graph", async (c) => {
   return c.json({ query: q, hops, ...subgraph });
 });
 
+// Full graph + notes + activity snapshot for the Visual Knowledge Canvas
+apiRouter.get("/canvas", async (c) => {
+  const store = new SupabaseStore(c.env);
+  const snapshot = await store.getCanvasSnapshot();
+  return c.json({
+    owner: c.env.GITHUB_OWNER,
+    knowledgeRepo: c.env.KNOWLEDGE_REPO,
+    ...snapshot,
+  });
+});
+
 // Recent GitHub activity & reconciliation runs
 apiRouter.get("/activity", async (c) => {
   const store = new SupabaseStore(c.env);

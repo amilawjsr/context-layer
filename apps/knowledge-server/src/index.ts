@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import { runReconciliationAgent } from "./agents/reconciliation";
 import { logJson } from "./config";
 import { apiRouter } from "./routes/api";
+import { canvasRouter } from "./routes/canvas";
 import { mcpRouter } from "./routes/mcp";
 import { setupRouter } from "./routes/setup";
 import { webhooksRouter } from "./routes/webhooks";
@@ -44,6 +45,7 @@ app.get("/health", async (c) => {
 });
 
 app.route("/", setupRouter);
+app.route("/canvas", canvasRouter);
 app.route("/webhooks", webhooksRouter);
 app.route("/api", apiRouter);
 app.route("/mcp", mcpRouter);
