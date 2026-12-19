@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "context-layer-knowledge": {
+      "serverUrl": "${CONTEXT_LAYER_URL}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${CONTEXT_LAYER_API_KEY}"
+      }
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "name": "context-layer-vscode",
+  "displayName": "Context Layer — Personal GitHub Knowledge Server",
+  "description": "Connect VS Code and GitHub Copilot (@context) to your personal GitHub Context Layer Graph+Vector Knowledge Server.",
+  "version": "1.0.0",
+  "publisher": "amilawjsr",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": ["AI", "Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "npx @vscode/vsce package"
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Context Layer",
+      "properties": {
+        "contextLayer.serverUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Base URL of your deployed Context Layer Knowledge Server (e.g. https://context-layer-knowledge-server.<account>.workers.dev)"
+        },
+        "contextLayer.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Bearer API key (KNOWLEDGE_API_KEY) for authenticating with your Knowledge Server"
+        }
+      }
+    },
+    "chatParticipants": [
+      {
+        "id": "context-layer.participant",
+        "name": "context",
+        "fullName": "Context Layer Knowledge Server",
+        "description": "Query your personal GitHub Graph+Vector Knowledge Server across all repositories",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "search",
+            "description": "Hybrid vector + keyword + graph search across your atomic knowledge notes"
+          },
+          {
+            "name": "graph",
+            "description": "Traverse the knowledge graph around a concept, entity, or repository"
+          },
+          {
+            "name": "activity",
+            "description": "Show recent GitHub events and knowledge note PRs"
+          }
+        ]
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "contextLayer_search",
+        "displayName": "Search Personal Context Layer",
+        "modelDescription": "Search the user's personal GitHub Context Layer Knowledge Server (hybrid Graph+Vector store of atomic notes across all their repositories).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Search query"
+            },
+            "repo": {
+              "type": "string",
+              "description": "Optional repository filter (owner/name)"
+            }
+          },
+          "required": ["query"]
+        }
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "contextLayerNotes",
+          "name": "Context Layer Notes"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "contextLayer.search",
+        "title": "Context Layer: Search Knowledge"
+      },
+      {
+        "command": "contextLayer.refreshNotes",
+        "title": "Context Layer: Refresh Notes"
+      },
+      {
+        "command": "contextLayer.openNote",
+        "title": "Context Layer: Open Note"
+      },
+      {
+        "command": "contextLayer.triggerReconcile",
+        "title": "Context Layer: Run Reconciliation"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "contextLayer.refreshNotes",
+          "when": "view == contextLayerNotes",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.95.0",
+    "typescript": "^5.8.3"
+  }
+}

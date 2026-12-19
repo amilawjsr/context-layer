@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "context-layer-knowledge-server",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "triggers": {
+    "crons": ["0 2 * * *"]
+  },
+  "vars": {
+    "GITHUB_OWNER": "amilawjsr",
+    "KNOWLEDGE_REPO": "amilawjsr/knowledge-repo",
+    "GEMINI_MODEL": "gemini-2.5-flash",
+    "GEMINI_EMBEDDING_MODEL": "gemini-embedding-001",
+    "MAX_NOTE_LINES": "200",
+    "AUTO_MERGE_KNOWLEDGE_PRS": "false"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "context-layer-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal GitHub Context Layer: automated atomic knowledge repo, hybrid Graph+Vector store, MCP Knowledge Server, and IDE plugins",
+  "scripts": {
+    "dev:server": "npm --prefix apps/knowledge-server run dev",
+    "deploy:server": "npm --prefix apps/knowledge-server run deploy",
+    "typecheck:server": "npm --prefix apps/knowledge-server run typecheck",
+    "build:vscode": "npm --prefix extensions/vscode-context-layer run compile",
+    "test:server": "npm --prefix apps/knowledge-server test"
+  }
+}

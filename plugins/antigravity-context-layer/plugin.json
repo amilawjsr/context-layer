@@ -1,0 +1,12 @@
+{
+  "name": "context-layer",
+  "displayName": "Context Layer",
+  "description": "Query your personal GitHub Knowledge Server (hybrid Graph+Vector GraphRAG) across all your repositories, commits, PRs, and atomic knowledge notes.",
+  "version": "1.0.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Search my context layer for how I implemented authentication across my repos",
+    "Explore the knowledge graph around my recent repositories and architecture decisions",
+    "Summarize my recent GitHub activity and newly authored knowledge notes"
+  ]
+}
